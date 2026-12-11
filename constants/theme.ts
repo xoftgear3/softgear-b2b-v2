@@ -1,0 +1,46 @@
+export const colors = {
+  primary: '#E63946',
+  primaryDark: '#C1121F',
+  primaryLight: '#FFEDF0',
+  secondary: '#1D3557',
+  accent: '#F4A261',
+  success: '#2A9D8F',
+  warning: '#E9C46A',
+  error: '#E63946',
+  white: '#FFFFFF',
+  black: '#000000',
+  gray50: '#F8F9FA',
+  gray100: '#F1F3F5',
+  gray200: '#E9ECEF',
+  gray300: '#DEE2E6',
+  gray400: '#CED4DA',
+  gray500: '#ADB5BD',
+  gray600: '#6C757D',
+  gray700: '#495057',
+  gray800: '#343A40',
+  gray900: '#212529',
+  whatsapp: '#25D366',
+  whatsappDark: '#128C7E',
+  grace: '#6B4E71',
+  graceDark: '#4A334F',
+  graceLight: '#F3EDF5',
+  background: '#F5F5F5',
+  cardBg: '#FFFFFF',
+};
+
+export const spacing = {
+  xs: 4,
+  sm: 8,
+  md: 16,
+  lg: 24,
+  xl: 32,
+  xxl: 48,
+};
+
+export const borderRadius = {
+  sm: 4,
+  md: 8,
+  lg: 12,
+  xl: 16,
+  round: 999,
+};
