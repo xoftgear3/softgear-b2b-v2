@@ -7,6 +7,7 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
+  Image,
   Platform,
   Dimensions,
   PanResponder,
@@ -25,13 +26,16 @@ import {
   ArrowDown,
   Ruler,
   Palette,
-  Sparkles,
+  Shirt,
+  ChevronRight,
 } from 'lucide-react-native';
 import { colors, spacing, borderRadius } from '@/constants/theme';
 import { useStore } from '@/context/store';
 import { useCatalog } from '@/lib/useCatalog';
+import { colorThumbPath } from '@/lib/images';
+import { useImageExists } from '@/hooks/useImageExists';
 import { formatLocal } from '@/lib/pricing';
-import { countryByCode, type SizeRow } from '@/lib/types';
+import { countryByCode, type ColorRow, type SizeRow } from '@/lib/types';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 const CANVAS_W = Math.min(SCREEN_W - 48, 340);
@@ -48,7 +52,7 @@ const ZONE_RECTS: Record<Zone, { xf: number; yf: number; wf: number; hf: number 
 const ZONE_LABELS: Record<Zone, string> = {
   front: 'FRONT PRINT AREA',
   back: 'BACK PRINT AREA',
-  'left-chest': 'LEFT CHEST EMBROIDERY',
+  'left-chest': 'LEFT CHEST PRINT',
 };
 
 type Element =
@@ -74,13 +78,16 @@ type CraftMethod = {
   priceRmb: number;
   moq: number;
   placement: Zone;
+  area: string;
 };
 
 const DEFAULT_METHODS: CraftMethod[] = [
-  { code: 'SCREEN', name: 'Screen Printing', priceRmb: 8, moq: 31, placement: 'front' },
-  { code: 'EMB', name: 'Embroidery', priceRmb: 12, moq: 31, placement: 'left-chest' },
-  { code: 'GLOW', name: 'Glow / Night Print', priceRmb: 15, moq: 200, placement: 'front' },
-  { code: 'BACK', name: 'Back Print', priceRmb: 10, moq: 31, placement: 'back' },
+  { code: 'SCREEN', name: 'Screen Printing', priceRmb: 8, moq: 31, placement: 'front', area: '30×30 cm' },
+  { code: 'CHEST', name: 'Left Chest Print', priceRmb: 9, moq: 31, placement: 'left-chest', area: '10×10 cm' },
+  { code: 'FULLFRONT', name: 'Full Front Print', priceRmb: 14, moq: 31, placement: 'front', area: '40×50 cm' },
+  { code: 'EMB', name: 'Embroidery', priceRmb: 12, moq: 31, placement: 'left-chest', area: '10×10 cm' },
+  { code: 'GLOW', name: 'Glow / Night Print', priceRmb: 15, moq: 200, placement: 'front', area: '30×30 cm' },
+  { code: 'BACK', name: 'Back Print', priceRmb: 10, moq: 31, placement: 'back', area: '30×40 cm' },
 ];
 
 const FALLBACK_SIZES: SizeRow[] = [
@@ -92,13 +99,24 @@ const FALLBACK_SIZES: SizeRow[] = [
   { label: '3XL', height: '190–195 cm' },
 ];
 
+const FALLBACK_COLORS: ColorRow[] = [
+  { id: 'fc-white', product_id: '', name_en: 'White', name_zh: '白色', hex: '#FFFFFF', variant: 'adult', sort_order: 0 },
+  { id: 'fc-black', product_id: '', name_en: 'Black', name_zh: '黑色', hex: '#16181D', variant: 'adult', sort_order: 1 },
+  { id: 'fc-navy', product_id: '', name_en: 'Navy', name_zh: '藏青', hex: '#1F3A5F', variant: 'adult', sort_order: 2 },
+  { id: 'fc-grey', product_id: '', name_en: 'Heather Grey', name_zh: '麻灰', hex: '#B0B7BD', variant: 'adult', sort_order: 3 },
+  { id: 'fc-forest', product_id: '', name_en: 'Forest Green', name_zh: '墨绿', hex: '#2C5A3C', variant: 'adult', sort_order: 4 },
+  { id: 'fc-red', product_id: '', name_en: 'Red', name_zh: '大红', hex: '#C0282C', variant: 'adult', sort_order: 5 },
+];
+
 const FONT_OPTIONS = ['Impact', 'Georgia', 'Courier New', 'Arial', 'Verdana'];
 const TEXT_COLORS = ['#111111', '#FFFFFF', '#C0282C', '#2448A8', '#F7D716', '#2C5A3C'];
 
-const STEPS: { key: 'sizes' | 'craft' | 'print'; num: number; label: string; icon: ReactElement }[] = [
-  { key: 'sizes', num: 1, label: 'Sizes & Qty', icon: <Ruler size={14} color={colors.white} /> },
-  { key: 'craft', num: 2, label: 'Craft & Pricing', icon: <Palette size={14} color={colors.white} /> },
-  { key: 'print', num: 3, label: 'Print Zone', icon: <Sparkles size={14} color={colors.white} /> },
+type StepKey = 'color' | 'sizes' | 'craft' | 'print';
+const STEPS: { key: StepKey; num: number; label: string; icon: ReactElement }[] = [
+  { key: 'color', num: 1, label: 'Color', icon: <Shirt size={14} color={colors.white} /> },
+  { key: 'sizes', num: 2, label: 'Size & Qty', icon: <Ruler size={14} color={colors.white} /> },
+  { key: 'craft', num: 3, label: 'Craft', icon: <Palette size={14} color={colors.white} /> },
+  { key: 'print', num: 4, label: 'Print Zone', icon: <Layers size={14} color={colors.white} /> },
 ];
 
 const TEE_PATH =
@@ -124,25 +142,25 @@ export default function DesignerScreen() {
     hex: string;
   }>();
   const store = useStore();
-  const { products, addons } = useCatalog();
+  const { products, colors: allColors, addons } = useCatalog();
 
-  const [step, setStep] = useState<'sizes' | 'craft' | 'print'>('sizes');
+  const [step, setStep] = useState<StepKey>('color');
   const [side, setSide] = useState<'front' | 'back'>('front');
   const [craftCode, setCraftCode] = useState<string | null>(null);
+  const [garmentColorHex, setGarmentColorHex] = useState<string>((hex as string) || '#FFFFFF');
+  const [selectedColorId, setSelectedColorId] = useState<string | null>(null);
   const [qtyBySize, setQtyBySize] = useState<Record<string, number>>({});
   const [elementsBySide, setElementsBySide] = useState<Record<'front' | 'back', Element[]>>({
     front: [],
     back: [],
   });
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [toolTab, setToolTab] = useState<'upload' | 'text' | 'layers'>('upload');
   const [textInput, setTextInput] = useState('');
   const [textFont, setTextFont] = useState(FONT_OPTIONS[0]);
   const [textColor, setTextColor] = useState(TEXT_COLORS[0]);
   const [saved, setSaved] = useState(false);
-  const [toolTab, setToolTab] = useState<'upload' | 'text' | 'layers'>('upload');
   const fileRef = useRef<HTMLInputElement | null>(null);
-
-  const garmentColor = (hex as string) || '#FFFFFF';
 
   const product = useMemo(() => {
     const found = products.find((p) => p.id === productId);
@@ -151,12 +169,30 @@ export default function DesignerScreen() {
       id: productId ?? 'DEMO',
       item_code: productId ?? 'DEMO',
       name: 'Custom Garment',
+      category: 'Custom',
+      gsm: 0,
+      subtitle: '',
       base_price_rmb: 45,
       unit_weight_g: 220,
       moq: 31,
+      factory: '',
       sizes: FALLBACK_SIZES,
+      images: { model: '', details: [], size_chart: '' },
+      sample_pack: false,
+      active: true,
     };
   }, [products, productId]);
+
+  const productColors = useMemo(
+    () => allColors.filter((c) => c.product_id === productId),
+    [allColors, productId]
+  );
+  const colorOptions = productColors.length > 0 ? productColors : FALLBACK_COLORS;
+  const swatchThumbs = useMemo(
+    () => colorOptions.map((c) => colorThumbPath(product, c)),
+    [colorOptions, product]
+  );
+  const thumbExists = useImageExists(swatchThumbs);
 
   const craftMethods: CraftMethod[] = useMemo(() => {
     if (addons.length > 0) {
@@ -167,7 +203,8 @@ export default function DesignerScreen() {
           : p.includes('chest') || p.includes('embroid')
             ? 'left-chest'
             : 'front';
-        return { code: a.code, name: a.name_en, priceRmb: a.price_rmb, moq: a.moq, placement };
+        const area = placement === 'left-chest' ? '10×10 cm' : placement === 'back' ? '30×40 cm' : '30×30 cm';
+        return { code: a.code, name: a.name_en, priceRmb: a.price_rmb, moq: a.moq, placement, area };
       });
     }
     return DEFAULT_METHODS;
@@ -201,6 +238,11 @@ export default function DesignerScreen() {
     });
   };
 
+  const pickColor = (c: ColorRow) => {
+    setSelectedColorId(c.id);
+    setGarmentColorHex(c.hex);
+  };
+
   const addImageElement = (dataUrl: string) => {
     const r = zoneRect(activeZone);
     const el: Element = {
@@ -215,7 +257,6 @@ export default function DesignerScreen() {
     };
     setElementsBySide((prev) => ({ ...prev, [side]: [...prev[side], el] }));
     setSelectedId(el.id);
-    setStep('print');
   };
 
   const addTextElement = () => {
@@ -238,7 +279,6 @@ export default function DesignerScreen() {
     setElementsBySide((prev) => ({ ...prev, [side]: [...prev[side], el] }));
     setTextInput('');
     setSelectedId(el.id);
-    setStep('print');
   };
 
   const updateElement = (id: string, patch: Partial<Element>) => {
@@ -279,14 +319,13 @@ export default function DesignerScreen() {
     if (totalQty < m.moq) return;
     setCraftCode(m.code);
     setSide(m.placement === 'back' ? 'back' : 'front');
+    setStep('print');
   };
 
   // drag/resize gesture state shared by all element responders
   const dragRef = useRef<{
     id: string;
     mode: 'move' | 'resize';
-    startX: number;
-    startY: number;
     x: number;
     y: number;
     w: number;
@@ -298,15 +337,12 @@ export default function DesignerScreen() {
   const makeResponder = (el: Element, mode: 'move' | 'resize') =>
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
-      onStartShouldSetPanResponderCapture: () => false,
       onMoveShouldSetPanResponder: () => true,
       onPanResponderGrant: () => {
         setSelectedId(el.id);
         dragRef.current = {
           id: el.id,
           mode,
-          startX: 0,
-          startY: 0,
           x: el.x,
           y: el.y,
           w: el.w,
@@ -325,7 +361,6 @@ export default function DesignerScreen() {
         } else {
           const ratio = Math.min(Math.max((d.w + g.dx) / d.w, 0.3), 3);
           if (d.isText) {
-            const el0 = el as Extract<Element, { type: 'text' }>;
             updateElement(el.id, {
               w: Math.round(d.w * ratio),
               h: Math.round(d.h * ratio),
@@ -355,7 +390,7 @@ export default function DesignerScreen() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    ctx.fillStyle = garmentColor;
+    ctx.fillStyle = garmentColorHex;
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
     activeElements.forEach((e) => {
@@ -363,7 +398,7 @@ export default function DesignerScreen() {
       ctx.translate(e.x + e.w / 2, e.y + e.h / 2);
       ctx.rotate((e.rotation * Math.PI) / 180);
       if (e.type === 'image') {
-        const img = new Image();
+        const img = new window.Image();
         img.src = e.src;
         ctx.drawImage(img, -e.w / 2, -e.h / 2, e.w, e.h);
       } else {
@@ -385,7 +420,7 @@ export default function DesignerScreen() {
     if (activeElements.length === 0) return;
     store.setPendingDesign({
       side,
-      garmentColor,
+      garmentColor: garmentColorHex,
       elements: activeElements.map((e) =>
         e.type === 'image'
           ? { type: 'image', src: e.src, x: e.x, y: e.y, w: e.w, h: e.h, rotation: e.rotation }
@@ -408,6 +443,17 @@ export default function DesignerScreen() {
     setTimeout(() => router.back(), 700);
   };
 
+  const continueBtn = (next: StepKey, label: string, enabled = true) => (
+    <TouchableOpacity
+      style={[styles.continueBtn, !enabled && styles.ctaDisabled]}
+      onPress={() => setStep(next)}
+      disabled={!enabled}
+    >
+      <Text style={styles.continueBtnText}>{label}</Text>
+      <ChevronRight size={16} color={colors.white} />
+    </TouchableOpacity>
+  );
+
   return (
     <View style={styles.container}>
       <View style={styles.header}>
@@ -419,48 +465,59 @@ export default function DesignerScreen() {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
-        {/* Garment preview */}
+        {/* Garment preview (shared across all steps) */}
         <View style={styles.canvasWrap}>
           <View style={[styles.canvas, { backgroundColor: colors.gray50 }]}>
-            <Svg width={CANVAS_W} height={CANVAS_H} style={StyleSheet.absoluteFill} viewBox="0 0 300 350" preserveAspectRatio="xMidYMid meet">
+            <Svg
+              width={CANVAS_W}
+              height={CANVAS_H}
+              style={StyleSheet.absoluteFill}
+              viewBox="0 0 300 350"
+              preserveAspectRatio="xMidYMid meet"
+            >
               <Path
                 d={isSweatshirt ? SWEAT_PATH : TEE_PATH}
-                fill={garmentColor}
+                fill={garmentColorHex}
                 stroke={colors.gray400}
                 strokeWidth={2.5}
                 strokeLinejoin="round"
               />
-              <Ellipse cx={150} cy={30} rx={isSweatshirt ? 26 : 24} ry={isSweatshirt ? 11 : 9} fill="none" stroke={colors.gray400} strokeWidth={2} />
-              <Rect
-                x={74}
-                y={isSweatshirt ? 322 : 316}
-                width={152}
-                height={16}
-                fill="rgba(0,0,0,0.07)"
+              <Ellipse
+                cx={150}
+                cy={30}
+                rx={isSweatshirt ? 26 : 24}
+                ry={isSweatshirt ? 11 : 9}
+                fill="none"
+                stroke={colors.gray400}
+                strokeWidth={2}
               />
+              <Rect x={74} y={isSweatshirt ? 322 : 316} width={152} height={16} fill="rgba(0,0,0,0.07)" />
             </Svg>
 
             {/* Print zones */}
             {(['front', 'back'] as Zone[]).map((z) => {
               const isActive = activeZone === z;
-              const r = zoneRect(z);
               return (
                 <View
                   key={z}
-                  style={[
-                    styles.zone,
-                    r,
-                    isActive ? styles.zoneActive : styles.zoneIdle,
-                  ]}
+                  style={[styles.zone, zoneRect(z), isActive ? styles.zoneActive : styles.zoneIdle]}
                   pointerEvents="none"
                 >
-                  {isActive && <Text style={styles.zoneLabel}>{ZONE_LABELS[z]}</Text>}
+                  {isActive && (
+                    <Text style={styles.zoneLabel}>
+                      {ZONE_LABELS[z]}
+                      {selectedMethod ? ` · ${selectedMethod.area}` : ''}
+                    </Text>
+                  )}
                 </View>
               );
             })}
             {activeZone === 'left-chest' && (
               <View style={[styles.zone, styles.zoneActive, zoneRect('left-chest')]} pointerEvents="none">
-                <Text style={styles.zoneLabel}>{ZONE_LABELS['left-chest']}</Text>
+                <Text style={styles.zoneLabel}>
+                  {ZONE_LABELS['left-chest']}
+                  {selectedMethod ? ` · ${selectedMethod.area}` : ''}
+                </Text>
               </View>
             )}
 
@@ -504,10 +561,7 @@ export default function DesignerScreen() {
                     </Text>
                   )}
                   {isSel && (
-                    <View
-                      style={styles.resizeHandle}
-                      {...resizeResponder.panHandlers}
-                    >
+                    <View style={styles.resizeHandle} {...resizeResponder.panHandlers}>
                       <View style={styles.resizeHandleDot} />
                     </View>
                   )}
@@ -551,13 +605,40 @@ export default function DesignerScreen() {
           })}
         </View>
 
-        {/* Step 1: Sizes & Quantity */}
+        {/* Step 1: Color */}
+        {step === 'color' && (
+          <View style={styles.panel}>
+            <Text style={styles.panelTitle}>Step 1 · Garment Color</Text>
+            <Text style={styles.panelHint}>Pick the base color — the preview updates instantly.</Text>
+            <View style={styles.swatchGrid}>
+              {colorOptions.map((c, i) => {
+                const isSel = selectedColorId === c.id || (selectedColorId === null && c.hex === garmentColorHex);
+                const t = swatchThumbs[i];
+                return (
+                  <TouchableOpacity key={c.id} style={styles.swatchCell} onPress={() => pickColor(c)}>
+                    <View style={[styles.swatch, isSel && styles.swatchSelected]}>
+                      {t && thumbExists[t] ? (
+                        <Image source={{ uri: t }} style={styles.swatchImg} resizeMode="cover" />
+                      ) : (
+                        <View style={[styles.swatchFill, { backgroundColor: c.hex }]} />
+                      )}
+                    </View>
+                    <Text style={[styles.swatchName, isSel && styles.swatchNameActive]} numberOfLines={1}>
+                      {c.name_en}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            {continueBtn('sizes', 'Next: Size & Quantity')}
+          </View>
+        )}
+
+        {/* Step 2: Sizes & Quantity */}
         {step === 'sizes' && (
           <View style={styles.panel}>
-            <Text style={styles.panelTitle}>Step 1 · Sizes & Quantity</Text>
-            <Text style={styles.panelHint}>
-              Combine sizes freely toward the {moq}-pc MOQ. Final quantities are confirmed at checkout.
-            </Text>
+            <Text style={styles.panelTitle}>Step 2 · Size & Quantity</Text>
+            <Text style={styles.panelHint}>Combine sizes freely toward the {moq}-pc MOQ.</Text>
             {sizes.map((s) => (
               <View key={s.label} style={styles.sizeRow}>
                 <View style={{ flex: 1 }}>
@@ -575,46 +656,53 @@ export default function DesignerScreen() {
                 </View>
               </View>
             ))}
-            <View style={[styles.moqBanner, moqMet ? styles.moqBannerMet : null]}>
+            <View style={[styles.moqBanner, moqMet && styles.moqBannerMet]}>
               <Text style={[styles.moqText, moqMet && styles.moqTextMet]}>
                 {moqMet
-                  ? `MOQ reached — ${totalQty} pcs`
-                  : `${totalQty} / ${moq} pcs — add ${moq - totalQty} more to reach the MOQ`}
+                  ? `${totalQty} pcs · MOQ reached — craft options unlocked`
+                  : `${totalQty} / ${moq} pcs — add ${moq - totalQty} more to unlock craft options`}
               </Text>
             </View>
+            {continueBtn('craft', 'Next: Craft & Pricing')}
           </View>
         )}
 
-        {/* Step 2: Craft & Pricing */}
+        {/* Step 3: Craft / Print Method */}
         {step === 'craft' && (
           <View style={styles.panel}>
-            <Text style={styles.panelTitle}>Step 2 · Craft & Pricing</Text>
+            <Text style={styles.panelTitle}>Step 3 · Craft / Print Method</Text>
             <Text style={styles.panelHint}>
-              Pick a print or finishing method — the matching print zone lights up in Step 3.
+              {moqMet
+                ? 'Pick a method — the matching print zone activates in Step 4.'
+                : `Reach ${moq} pcs in Step 2 to unlock craft selection.`}
             </Text>
-            {craftMethods.map((m) => {
-              const locked = totalQty < m.moq;
-              const active = craftCode === m.code;
-              return (
-                <TouchableOpacity
-                  key={m.code}
-                  style={[styles.craftRow, active && styles.craftRowActive, locked && styles.craftRowLocked]}
-                  onPress={() => selectCraft(m)}
-                  disabled={locked}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.craftName, active && styles.craftNameActive]}>{m.name}</Text>
-                    <Text style={styles.craftMeta}>
-                      +{formatLocal(m.priceRmb, fx, cc.currency, cc.symbol)} / pc · MOQ {m.moq} pcs ·{' '}
-                      {m.placement === 'left-chest' ? 'left chest' : `${m.placement} print`}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.craftScroll}>
+              {craftMethods.map((m) => {
+                const locked = totalQty < m.moq;
+                const active = craftCode === m.code;
+                return (
+                  <TouchableOpacity
+                    key={m.code}
+                    style={[styles.craftCard, active && styles.craftCardActive, locked && styles.craftCardLocked]}
+                    onPress={() => selectCraft(m)}
+                    disabled={locked}
+                  >
+                    <Text style={[styles.craftName, active && styles.craftNameActive]} numberOfLines={2}>
+                      {m.name}
                     </Text>
-                  </View>
-                  <Text style={[styles.craftState, active && styles.craftStateActive]}>
-                    {locked ? `Unlocks at ${m.moq}` : active ? 'Selected' : 'Select'}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
+                    <Text style={[styles.craftPrice, active && styles.craftPriceActive]}>
+                      +{formatLocal(m.priceRmb, fx, cc.currency, cc.symbol)} / pc
+                    </Text>
+                    <Text style={styles.craftArea}>Print area {m.area}</Text>
+                    <View style={[styles.craftMoqBadge, active && styles.craftMoqBadgeActive]}>
+                      <Text style={[styles.craftMoqText, active && styles.craftMoqTextActive]}>
+                        {locked ? `MOQ ${m.moq} pcs` : `MOQ ${m.moq} pcs · OK`}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
             <View style={styles.tierCard}>
               <Text style={styles.tierTitle}>Bulk pricing (per piece, in {cc.currency})</Text>
               {[
@@ -631,21 +719,24 @@ export default function DesignerScreen() {
                 </View>
               ))}
             </View>
+            {continueBtn('print', 'Next: Print Zone', moqMet)}
           </View>
         )}
 
-        {/* Step 3: Print Zone tools */}
+        {/* Step 4: Print Zone tools */}
         {step === 'print' && (
           <View style={styles.panel}>
-            <Text style={styles.panelTitle}>Step 3 · Print Zone</Text>
+            <Text style={styles.panelTitle}>Step 4 · Artwork & Text</Text>
             <Text style={styles.panelHint}>
-              Drag artwork or text to move it. Drag the green corner handle to resize. Tap an element to select it.
+              {selectedMethod
+                ? `Print zone: ${ZONE_LABELS[activeZone].toLowerCase()} · ${selectedMethod.area}. Drag to move, drag the green corner handle to resize.`
+                : 'Pick a craft method in Step 3 to activate a print zone, then upload artwork or add text.'}
             </Text>
             <View style={styles.tabRow}>
               {(
                 [
-                  ['upload', 'Upload Artwork', <Upload key="u" size={16} color={colors.white} />],
-                  ['text', 'Add Text', <Type key="t" size={16} color={colors.white} />],
+                  ['upload', 'Upload', <Upload key="u" size={16} color={colors.white} />],
+                  ['text', 'Text', <Type key="t" size={16} color={colors.white} />],
                   ['layers', 'Layers', <Layers key="l" size={16} color={colors.white} />],
                 ] as const
               ).map(([k, label, icon]) => (
@@ -743,13 +834,17 @@ export default function DesignerScreen() {
                         <View style={styles.stepperRow}>
                           <TouchableOpacity
                             style={styles.stepperBtn}
-                            onPress={() => updateElement(selected.id, { size: Math.max(10, selected.size - 2) } as Partial<Element>)}
+                            onPress={() =>
+                              updateElement(selected.id, { size: Math.max(10, selected.size - 2) } as Partial<Element>)
+                            }
                           >
                             <Text style={styles.stepBtnText}>–</Text>
                           </TouchableOpacity>
                           <TouchableOpacity
                             style={styles.stepperBtn}
-                            onPress={() => updateElement(selected.id, { size: Math.min(96, selected.size + 2) } as Partial<Element>)}
+                            onPress={() =>
+                              updateElement(selected.id, { size: Math.min(96, selected.size + 2) } as Partial<Element>)
+                            }
                           >
                             <Text style={styles.stepBtnText}>+</Text>
                           </TouchableOpacity>
@@ -830,7 +925,12 @@ const styles = StyleSheet.create({
   },
   zone: { position: 'absolute', borderRadius: borderRadius.sm },
   zoneIdle: { borderWidth: 1, borderStyle: 'dashed', borderColor: colors.gray300 },
-  zoneActive: { borderWidth: 2, borderStyle: 'dashed', borderColor: colors.success, backgroundColor: 'rgba(42,157,143,0.07)' },
+  zoneActive: {
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: colors.success,
+    backgroundColor: 'rgba(42,157,143,0.07)',
+  },
   zoneLabel: {
     position: 'absolute',
     top: -16,
@@ -858,7 +958,13 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.white,
   },
-  sideToggle: { flexDirection: 'row', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.md, backgroundColor: colors.white },
+  sideToggle: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.md,
+    backgroundColor: colors.white,
+  },
   sideChip: {
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
@@ -873,9 +979,9 @@ const styles = StyleSheet.create({
   stepRow: {
     flexDirection: 'row',
     backgroundColor: colors.white,
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.xs,
     paddingVertical: spacing.sm,
-    gap: spacing.sm,
+    gap: spacing.xs,
     marginBottom: spacing.sm,
   },
   stepChip: {
@@ -883,8 +989,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: spacing.sm + 2,
+    gap: 4,
+    paddingVertical: spacing.sm,
     borderRadius: borderRadius.md,
     backgroundColor: colors.gray100,
     borderWidth: 1,
@@ -892,20 +998,46 @@ const styles = StyleSheet.create({
   },
   stepChipActive: { backgroundColor: colors.secondary, borderColor: colors.secondary },
   stepNum: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
     backgroundColor: colors.gray300,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepNumActive: { backgroundColor: 'rgba(255,255,255,0.25)' },
-  stepNumText: { fontSize: 11, fontWeight: '800', color: colors.gray700 },
-  stepLabel: { fontSize: 11, fontWeight: '700', color: colors.gray600 },
+  stepNumText: { fontSize: 10, fontWeight: '800', color: colors.gray700 },
+  stepLabel: { fontSize: 10, fontWeight: '700', color: colors.gray600 },
   stepLabelActive: { color: colors.white },
   panel: { backgroundColor: colors.white, padding: spacing.md, marginBottom: spacing.sm },
   panelTitle: { fontSize: 15, fontWeight: '700', color: colors.gray900, marginBottom: 4 },
   panelHint: { fontSize: 12, color: colors.gray500, lineHeight: 17, marginBottom: spacing.sm },
+  swatchGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginBottom: spacing.md },
+  swatchCell: { width: 64, alignItems: 'center', gap: 4 },
+  swatch: {
+    width: 48,
+    height: 48,
+    borderRadius: borderRadius.md,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: colors.gray300,
+  },
+  swatchSelected: { borderColor: colors.primary, borderWidth: 3 },
+  swatchImg: { width: '100%', height: '100%' },
+  swatchFill: { width: '100%', height: '100%', borderWidth: 1, borderColor: colors.gray200 },
+  swatchName: { fontSize: 10, color: colors.gray600, textAlign: 'center' },
+  swatchNameActive: { color: colors.gray900, fontWeight: '700' },
+  continueBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    backgroundColor: colors.secondary,
+    paddingVertical: spacing.sm + 4,
+    borderRadius: borderRadius.round,
+    marginTop: spacing.xs,
+  },
+  continueBtnText: { color: colors.white, fontWeight: '700', fontSize: 14 },
   sizeRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -930,6 +1062,7 @@ const styles = StyleSheet.create({
   stepBtnText: { fontSize: 18, color: colors.gray800, fontWeight: '700' },
   moqBanner: {
     marginTop: spacing.md,
+    marginBottom: spacing.sm,
     padding: spacing.sm + 2,
     borderRadius: borderRadius.md,
     backgroundColor: colors.primaryLight,
@@ -937,24 +1070,34 @@ const styles = StyleSheet.create({
   moqBannerMet: { backgroundColor: 'rgba(42,157,143,0.12)' },
   moqText: { fontSize: 12, fontWeight: '700', color: colors.primary, textAlign: 'center' },
   moqTextMet: { color: colors.success },
-  craftRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
+  craftScroll: { gap: spacing.sm, paddingBottom: spacing.xs },
+  craftCard: {
+    width: 170,
     padding: spacing.sm + 2,
     borderRadius: borderRadius.md,
     backgroundColor: colors.gray50,
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: colors.gray200,
-    marginBottom: spacing.sm,
+    gap: 4,
   },
-  craftRowActive: { backgroundColor: colors.primaryLight, borderColor: colors.primary },
-  craftRowLocked: { opacity: 0.55 },
-  craftName: { fontSize: 14, fontWeight: '700', color: colors.gray800 },
+  craftCardActive: { backgroundColor: colors.primaryLight, borderColor: colors.primary },
+  craftCardLocked: { opacity: 0.5 },
+  craftName: { fontSize: 14, fontWeight: '700', color: colors.gray800, minHeight: 34 },
   craftNameActive: { color: colors.primary },
-  craftMeta: { fontSize: 11, color: colors.gray500, marginTop: 2 },
-  craftState: { fontSize: 11, fontWeight: '700', color: colors.gray600 },
-  craftStateActive: { color: colors.primary },
+  craftPrice: { fontSize: 14, fontWeight: '800', color: colors.gray900 },
+  craftPriceActive: { color: colors.primary },
+  craftArea: { fontSize: 11, color: colors.gray500 },
+  craftMoqBadge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: borderRadius.round,
+    backgroundColor: colors.gray200,
+    marginTop: 2,
+  },
+  craftMoqBadgeActive: { backgroundColor: colors.success },
+  craftMoqText: { fontSize: 10, fontWeight: '700', color: colors.gray700 },
+  craftMoqTextActive: { color: colors.white },
   tierCard: {
     marginTop: spacing.sm,
     padding: spacing.sm + 2,
