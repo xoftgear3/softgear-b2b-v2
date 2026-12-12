@@ -15,7 +15,7 @@ const IMAGE_RATIOS: Record<string, number> = {
   'detail_m015_2.jpg': 1053 / 704,
   'detail_m015_3.jpg': 1053 / 724,
   'detail_m015_4.jpg': 1053 / 724,
-  'detail_m015_size__chart.jpg': 790 / 994,
+  'detail_m015_size_chart.jpg': 790 / 994,
   'detail_m061_1.jpg': 1200 / 896,
   'detail_m061_2.jpg': 1200 / 896,
   'detail_m061_3.jpg': 1200 / 896,
