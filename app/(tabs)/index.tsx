@@ -186,7 +186,7 @@ export default function HomeScreen() {
           <Text style={styles.heroKicker}>B2B Custom Apparel · MOQ 31 pcs</Text>
           <Text style={styles.heroTitle}>Heavyweight cotton, made for ministries.</Text>
           <Text style={styles.heroSub}>
-            Bulk blank tees, sweatshirts & custom screen printing — shipped DDP to AU, US, NZ & more.
+            Bulk blank tees, sweatshirts & custom screen printing — door-to-door air shipping with all taxes & duties included to AU, US, NZ & more.
           </Text>
           <TouchableOpacity style={styles.heroCta} onPress={() => router.push('/(tabs)/products')}>
             <Text style={styles.heroCtaText}>Browse Catalog</Text>
@@ -198,7 +198,7 @@ export default function HomeScreen() {
         <View style={styles.trustBar}>
           <View style={styles.trustItem}>
             <Truck size={18} color={colors.primary} />
-            <Text style={styles.trustText}>Air DDP from 10kg</Text>
+            <Text style={styles.trustText}>Door-to-Door Air, Tax & Duty Included</Text>
           </View>
           <View style={styles.trustItem}>
             <Shield size={18} color={colors.primary} />

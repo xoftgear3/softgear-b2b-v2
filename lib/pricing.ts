@@ -15,21 +15,21 @@ export const DEFAULT_FX: FxSettings = {
   },
   freight: {
     AU: {
-      label: 'Boway Air DDP Australia',
+      label: 'All-Inclusive Air Freight to Australia (Tax & Duty Included)',
       rmb_per_kg: 43,
       buffered: 49.45,
       min_kg: 10,
       tax_included: true,
     },
     NZ: {
-      label: 'Boway Air DDP New Zealand',
+      label: 'All-Inclusive Air Freight to New Zealand (Tax & Duty Included)',
       rmb_per_kg: 57,
       buffered: 65.55,
       min_kg: 10,
       tax_included: true,
     },
     US: {
-      label: 'Junfei Air DDP United States',
+      label: 'All-Inclusive Air Freight to United States (Tax & Duty Included)',
       rmb_per_kg: 78,
       buffered: 89.7,
       min_kg: 10,
