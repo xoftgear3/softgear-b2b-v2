@@ -7,6 +7,7 @@ import {
   Image,
   TouchableOpacity,
   Dimensions,
+  useWindowDimensions,
   Modal,
 } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -40,14 +41,16 @@ const DRAWER_LINKS = [
   { label: 'T-Shirts', route: '/(tabs)/products' },
   { label: 'Sweatshirts', route: '/(tabs)/products' },
   { label: 'Hoodies', route: '/(tabs)/products' },
-  { label: 'Polo Shirts', route: '/(tabs)/products' },
-  { label: 'Corporate Uniform', route: '/corporate-uniform' },
   { label: 'Founder Story & About Us', route: '/(tabs)/about' },
   { label: 'Track Order', route: '/(tabs)/track' },
 ];
 
+const SPORTSWEAR_LINK = { label: 'Sportswear & Uniforms', route: '/corporate-uniform' };
+
 export default function HomeScreen() {
   const router = useRouter();
+  const { width: winW } = useWindowDimensions();
+  const isMobile = winW < 768;
   const { country, setCountry, totalPcs, fx } = useStore();
   const { products, loading } = useCatalog();
   const [showPromo, setShowPromo] = useState(true);
@@ -76,7 +79,9 @@ export default function HomeScreen() {
       {/* Announcement Bar */}
       {showPromo && (
         <View style={styles.promoBar}>
-          <Text style={styles.promoText}>Lutheran Christian Sale · 30% Off</Text>
+          <Text style={styles.promoText}>
+            Factory-Direct Custom Sportswear & Heavyweight Blank Apparel — Door-to-Door Air Shipping Included
+          </Text>
           <TouchableOpacity onPress={() => setShowPromo(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
             <X size={16} color={colors.white} />
           </TouchableOpacity>
@@ -154,7 +159,35 @@ export default function HomeScreen() {
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setDrawerOpen(false)}>
           <View style={styles.drawer}>
             <Text style={styles.drawerTitle}>All categories</Text>
-            {DRAWER_LINKS.map((l) => (
+            {DRAWER_LINKS.slice(0, -2).map((l) => (
+              <TouchableOpacity
+                key={l.label}
+                style={styles.drawerItem}
+                onPress={() => {
+                  setDrawerOpen(false);
+                  router.push(l.route as never);
+                }}
+              >
+                <Text style={styles.drawerItemText}>{l.label}</Text>
+                <ChevronRight size={16} color={colors.gray400} />
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity
+              style={styles.drawerItem}
+              onPress={() => {
+                setDrawerOpen(false);
+                router.push(SPORTSWEAR_LINK.route as never);
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={styles.drawerItemText}>{SPORTSWEAR_LINK.label}</Text>
+                <Text style={styles.drawerItemSub}>
+                  Custom jerseys, team sportswear & group uniforms · all-over sublimation printing
+                </Text>
+              </View>
+              <ChevronRight size={16} color={colors.gray400} />
+            </TouchableOpacity>
+            {DRAWER_LINKS.slice(-2).map((l) => (
               <TouchableOpacity
                 key={l.label}
                 style={styles.drawerItem}
@@ -184,7 +217,7 @@ export default function HomeScreen() {
         {/* Hero */}
         <View style={styles.hero}>
           <Text style={styles.heroKicker}>B2B Custom Apparel · MOQ 31 pcs</Text>
-          <Text style={styles.heroTitle}>Heavyweight cotton, made for ministries.</Text>
+          <Text style={styles.heroTitle}>Heavyweight cotton & custom teamwear, made to order.</Text>
           <Text style={styles.heroSub}>
             Bulk blank tees, sweatshirts & custom screen printing — door-to-door air shipping with all taxes & duties included to AU, US, NZ & more.
           </Text>
@@ -219,11 +252,11 @@ export default function HomeScreen() {
             </TouchableOpacity>
           </View>
           {loading && <Text style={styles.loadingText}>Loading catalog…</Text>}
-          <View style={styles.grid}>
+          <View style={[styles.grid, isMobile && styles.gridMobile]}>
             {visibleFeatured.map((p) => (
               <TouchableOpacity
                 key={p.id}
-                style={styles.card}
+                style={[styles.card, isMobile && styles.cardMobile]}
                 activeOpacity={0.85}
                 onPress={() => router.push(`/product/${p.id}`)}
               >
@@ -415,6 +448,7 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.gray100,
   },
   drawerItemText: { fontSize: 15, color: colors.gray800, fontWeight: '500' },
+  drawerItemSub: { fontSize: 11, color: colors.gray500, lineHeight: 15, marginTop: 2, flexWrap: 'wrap' },
   drawerAdmin: {
     marginTop: spacing.lg,
     paddingVertical: spacing.sm + 4,
@@ -473,7 +507,9 @@ const styles = StyleSheet.create({
   sectionLink: { fontSize: 13, color: colors.primary, fontWeight: '600' },
   loadingText: { marginTop: spacing.md, color: colors.gray500, fontSize: 13 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm + 2, marginTop: spacing.sm },
+  gridMobile: { justifyContent: 'center', alignSelf: 'stretch' },
   card: { width: (width - spacing.md * 2 - (spacing.sm + 2)) / 2, backgroundColor: colors.cardBg, borderRadius: borderRadius.md, overflow: 'hidden', borderWidth: 1, borderColor: colors.gray200 },
+  cardMobile: { flexGrow: 1, flexBasis: '30%', minWidth: 150, maxWidth: '47%' },
   cardImgWrap: { position: 'relative' },
   cardImg: { width: '100%', height: 250, backgroundColor: colors.gray50 },
   cardInfo: { padding: spacing.sm + 2, gap: 2 },
