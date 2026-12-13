@@ -7,7 +7,6 @@ import {
   Image,
   TouchableOpacity,
   Dimensions,
-  useWindowDimensions,
   Modal,
 } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -49,8 +48,6 @@ const SPORTSWEAR_LINK = { label: 'Sportswear & Uniforms', route: '/corporate-uni
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { width: winW } = useWindowDimensions();
-  const isMobile = winW < 768;
   const { country, setCountry, totalPcs, fx } = useStore();
   const { products, loading } = useCatalog();
   const [showPromo, setShowPromo] = useState(true);
@@ -252,11 +249,11 @@ export default function HomeScreen() {
             </TouchableOpacity>
           </View>
           {loading && <Text style={styles.loadingText}>Loading catalog…</Text>}
-          <View style={[styles.grid, isMobile && styles.gridMobile]}>
+          <View style={styles.grid}>
             {visibleFeatured.map((p) => (
               <TouchableOpacity
                 key={p.id}
-                style={[styles.card, isMobile && styles.cardMobile]}
+                style={styles.card}
                 activeOpacity={0.85}
                 onPress={() => router.push(`/product/${p.id}`)}
               >
@@ -506,10 +503,8 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 17, fontWeight: '700', color: colors.gray900 },
   sectionLink: { fontSize: 13, color: colors.primary, fontWeight: '600' },
   loadingText: { marginTop: spacing.md, color: colors.gray500, fontSize: 13 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm + 2, marginTop: spacing.sm },
-  gridMobile: { justifyContent: 'center', alignSelf: 'stretch' },
-  card: { width: (width - spacing.md * 2 - (spacing.sm + 2)) / 2, backgroundColor: colors.cardBg, borderRadius: borderRadius.md, overflow: 'hidden', borderWidth: 1, borderColor: colors.gray200 },
-  cardMobile: { flexGrow: 1, flexBasis: '30%', minWidth: 150, maxWidth: '47%' },
+  grid: { flexDirection: 'row', flexWrap: 'nowrap', gap: spacing.sm + 2, marginTop: spacing.sm },
+  card: { flex: 1, minWidth: 0, backgroundColor: colors.cardBg, borderRadius: borderRadius.md, overflow: 'hidden', borderWidth: 1, borderColor: colors.gray200 },
   cardImgWrap: { position: 'relative' },
   cardImg: { width: '100%', height: 250, backgroundColor: colors.gray50 },
   cardInfo: { padding: spacing.sm + 2, gap: 2 },
