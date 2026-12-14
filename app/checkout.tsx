@@ -202,14 +202,14 @@ export default function CheckoutScreen() {
                   </Text>
                   {totals.freight.tier === 'bulk-ddp' && (
                     <Text style={[styles.freightValue, { fontWeight: '700', color: colors.success, marginTop: spacing.xs }]}>
-                      {formatLocal(totals.freightRmb, fx, cc.currency, cc.symbol)} — bulk Door-to-Door Air Shipping, all taxes & duties included
+                      {formatLocal(totals.freightRmb, fx, cc.currency, cc.symbol)} — bulk Air DDP, tax included
                     </Text>
                   )}
                   {totals.freight.tier === 'small-parcel' && (
                     <Text style={[styles.freightValue, { marginTop: spacing.xs }]}>
                       Under {totals.freight.route.min_kg} kg — {fx.small_parcel.label} applies. Add ~
                       {totals.freight.shortfallPcs} more pcs to reach the {totals.freight.route.min_kg} kg bulk
-                      Door-to-Door Air Shipping tier (all taxes & duties included).
+                      Air DDP tier.
                     </Text>
                   )}
                   {totals.freight.tier === 'optional' && (

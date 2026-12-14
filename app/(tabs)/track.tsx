@@ -50,7 +50,7 @@ export default function TrackOrderScreen() {
           </View>
           <TextInput
             style={styles.input}
-            placeholder="e.g. SG-ABC123 or SF/UPS tracking"
+            placeholder="e.g. SG-ABC123 or Boway/SF/UPS tracking"
             placeholderTextColor={colors.gray500}
             value={query}
             onChangeText={setQuery}
@@ -105,7 +105,7 @@ export default function TrackOrderScreen() {
           <View style={styles.iconWrap}>
             <Truck size={26} color={colors.secondary} />
           </View>
-          <Text style={styles.cardTitle}>Delivery times (Door-to-Door Air, ≥ 10kg)</Text>
+          <Text style={styles.cardTitle}>Delivery times (Air DDP, ≥ 10kg)</Text>
           {[
             ['Australia', '7–12 business days'],
             ['New Zealand', '8–14 business days'],

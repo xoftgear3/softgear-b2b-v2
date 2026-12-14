@@ -27,9 +27,9 @@ VALUES ('default', 1.06, 1.20, 0.15,
   "JPY": {"base": 21.5, "effective": 22.79, "mode": "DDU"}
 }'::jsonb,
 '{
-  "AU": {"label": "All-Inclusive Air Freight to Australia (Tax & Duty Included)", "rmb_per_kg": 43, "buffered": 49.45, "min_kg": 10, "tax_included": true},
-  "NZ": {"label": "All-Inclusive Air Freight to New Zealand (Tax & Duty Included)", "rmb_per_kg": 57, "buffered": 65.55, "min_kg": 10, "tax_included": true},
-  "US": {"label": "All-Inclusive Air Freight to United States (Tax & Duty Included)", "rmb_per_kg": 78, "buffered": 89.70, "min_kg": 10, "tax_included": true},
+  "AU": {"label": "Boway Air DDP Australia", "rmb_per_kg": 43, "buffered": 49.45, "min_kg": 10, "tax_included": true},
+  "NZ": {"label": "Boway Air DDP New Zealand", "rmb_per_kg": 57, "buffered": 65.55, "min_kg": 10, "tax_included": true},
+  "US": {"label": "Junfei Air DDP United States", "rmb_per_kg": 78, "buffered": 89.70, "min_kg": 10, "tax_included": true},
   "HK-QC": {"label": "Hong Kong Tin Shui Wai QC + Forward", "rmb_per_kg": 0, "buffered": 0, "min_kg": 0, "optional": true},
   "SEA-SLOW": {"label": "Sea Freight 20-30+ days", "rmb_per_kg": 0, "buffered": 0, "min_kg": 0, "optional": true}
 }'::jsonb,
