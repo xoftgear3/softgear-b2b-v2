@@ -25,14 +25,19 @@ import {
   Tag,
   Check,
   X,
-  Shirt,
 } from 'lucide-react-native';
 import { colors, spacing, borderRadius } from '@/constants/theme';
 import { useStore } from '@/context/store';
 import { useCatalog } from '@/lib/useCatalog';
 import { useImageExists } from '@/hooks/useImageExists';
-import { modelImagePath, detailImagePaths, sizeChartImagePath, colorThumbPath, colorMainPath, imageAspectRatio } from '@/lib/images';
-import BulkDesignFlow from '@/components/BulkDesignFlow';
+import {
+  modelImagePath,
+  detailImagePaths,
+  sizeChartImagePath,
+  colorThumbPath,
+  colorMainPath,
+  imageAspectRatio,
+} from '@/lib/images';
 import { formatLocal, calcFreight, FREIGHT_DISCLAIMER } from '@/lib/pricing';
 import { countryByCode, type ColorRow, type FreightRoute, type SizeRow } from '@/lib/types';
 
@@ -74,11 +79,6 @@ export default function ProductDetailScreen() {
   const [sheetMode, setSheetMode] = useState<'cart' | 'order'>('cart');
   const [drawerMenuOpen, setDrawerMenuOpen] = useState(false);
   const [selectedImageKey, setSelectedImageKey] = useState<string>('model');
-  const [designerOpen, setDesignerOpen] = useState(false);
-
-  const isM061 = id?.startsWith('M061') ?? false;
-  const designerAdultId = isM061 ? 'M061-ADULT' : activeProductId ?? '';
-  const designerKidsId = isM061 ? 'M061-KIDS' : null;
 
   useEffect(() => {
     setSelectedImageKey('model');
@@ -398,17 +398,6 @@ export default function ProductDetailScreen() {
 
         {/* Size & add-ons are chosen in the Order sheet after tapping ORDER NOW / Add to Cart */}
 
-        {/* 2D Designer & Bulk Order CTA — prominent, right below Size Chart */}
-        {isM061 && (
-          <View style={[styles.section, styles.padMd]}>
-            <TouchableOpacity style={styles.bulkDesignerBtn} onPress={() => setDesignerOpen(true)} activeOpacity={0.85}>
-              <Shirt size={22} color={colors.white} />
-              <Text style={styles.bulkDesignerBtnText}>2D Designer & Bulk Order</Text>
-              <Text style={styles.bulkDesignerBtnSub}>Mix colors · sizes · print & save — 31 pc MOQ</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
         {/* 2D Designer CTA */}
         <View style={[styles.section, styles.padMd]}>
           <View style={styles.sectionHeaderRow}>
@@ -418,19 +407,17 @@ export default function ProductDetailScreen() {
           <Text style={styles.hint}>
             Upload artwork, add text, and preview it on the garment — all in your browser.
           </Text>
-          {!isM061 && (
-            <TouchableOpacity
-              style={styles.designerBtn}
-              onPress={() =>
-                router.push({
-                  pathname: '/designer',
-                  params: { productId: activeProduct.id, colorEn: color?.name_en ?? '', hex: color?.hex ?? '#FFFFFF' },
-                })
-              }
-            >
-              <Text style={styles.designerBtnText}>Open 2D Designer</Text>
-            </TouchableOpacity>
-          )}
+          <TouchableOpacity
+            style={styles.designerBtn}
+            onPress={() =>
+              router.push({
+                pathname: '/designer',
+                params: { productId: activeProduct.id, colorEn: color?.name_en ?? '', hex: color?.hex ?? '#FFFFFF' },
+              })
+            }
+          >
+            <Text style={styles.designerBtnText}>Open 2D Designer</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Custom print methods */}
@@ -524,14 +511,6 @@ export default function ProductDetailScreen() {
           <Text style={styles.footerContact}>louischan@softgear.pro</Text>
         </View>
       </ScrollView>
-
-      {/* Bulk 2D Designer flow (M061 multi-color mix) */}
-      <BulkDesignFlow
-        visible={designerOpen}
-        onClose={() => setDesignerOpen(false)}
-        adultProductId={designerAdultId}
-        kidsProductId={designerKidsId}
-      />
 
       {/* Order customization sheet (1688-style) */}
       <Modal visible={sheetOpen} transparent animationType="slide" onRequestClose={() => setSheetOpen(false)}>
@@ -868,21 +847,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   designerBtnText: { color: colors.white, fontWeight: '700', fontSize: 15 },
-  bulkDesignerBtn: {
-    backgroundColor: colors.primary,
-    paddingVertical: spacing.md + 4,
-    paddingHorizontal: spacing.md,
-    borderRadius: borderRadius.lg,
-    alignItems: 'center',
-    gap: 4,
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-  },
-  bulkDesignerBtnText: { color: colors.white, fontWeight: '800', fontSize: 17, letterSpacing: 0.3 },
-  bulkDesignerBtnSub: { color: 'rgba(255,255,255,0.85)', fontSize: 11, fontWeight: '600' },
   detailStack: { gap: spacing.xs, marginTop: spacing.xs },
   detailStackImg: { width: '100%', borderRadius: 0 },
   placeholderTile: { backgroundColor: colors.gray100 },
