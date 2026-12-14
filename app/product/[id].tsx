@@ -25,18 +25,29 @@ import {
   Tag,
   Check,
   X,
+  Shirt,
 } from 'lucide-react-native';
 import { colors, spacing, borderRadius } from '@/constants/theme';
 import { useStore } from '@/context/store';
 import { useCatalog } from '@/lib/useCatalog';
 import { useImageExists } from '@/hooks/useImageExists';
-import { modelImagePath, detailImagePaths, sizeChartImagePath, colorThumbPath, colorMainPath } from '@/lib/images';
+import { modelImagePath, detailImagePaths, sizeChartImagePath, colorThumbPath, colorMainPath, imageAspectRatio } from '@/lib/images';
+import BulkDesignFlow from '@/components/BulkDesignFlow';
 import { formatLocal, calcFreight, FREIGHT_DISCLAIMER } from '@/lib/pricing';
-import { countryByCode, type ColorRow, type SizeRow } from '@/lib/types';
+import { countryByCode, type ColorRow, type FreightRoute, type SizeRow } from '@/lib/types';
 
 const { width: screenW } = Dimensions.get('window');
-const HERO_W = screenW - spacing.xs * 2;
+const HERO_W = screenW - spacing.sm * 2;
 const HERO_H = Math.round((HERO_W * 4) / 3);
+const IMG_PAD = spacing.sm; // tight 8px side padding for full-bleed brochure images
+const IMG_W = screenW - IMG_PAD * 2;
+
+function freightTitle(route: FreightRoute, countryName: string): string {
+  if (route.tax_included) {
+    return `All-Inclusive Air Freight to ${countryName} (Tax & Duty Included)`;
+  }
+  return route.label;
+}
 
 export default function ProductDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -63,6 +74,11 @@ export default function ProductDetailScreen() {
   const [sheetMode, setSheetMode] = useState<'cart' | 'order'>('cart');
   const [drawerMenuOpen, setDrawerMenuOpen] = useState(false);
   const [selectedImageKey, setSelectedImageKey] = useState<string>('model');
+  const [designerOpen, setDesignerOpen] = useState(false);
+
+  const isM061 = id?.startsWith('M061') ?? false;
+  const designerAdultId = isM061 ? 'M061-ADULT' : activeProductId ?? '';
+  const designerKidsId = isM061 ? 'M061-KIDS' : null;
 
   useEffect(() => {
     setSelectedImageKey('model');
@@ -289,7 +305,7 @@ export default function ProductDetailScreen() {
         </View>
 
         {/* Tiered bulk pricing */}
-        <View style={styles.section}>
+        <View style={[styles.section, styles.padMd]}>
           <Text style={styles.sectionTitle}>Bulk Pricing (per piece, in {cc.currency})</Text>
           <View style={styles.tierRow}>
             <Text style={styles.tierRange}>{moq}–199 pieces</Text>
@@ -339,12 +355,23 @@ export default function ProductDetailScreen() {
         </View>
 
         {/* Detail images stacked in order */}
-        <View style={styles.section}>
+        <View style={[styles.section, styles.padSm]}>
           <Text style={styles.sectionTitle}>Detail Images</Text>
           {detailSrcs.filter((s) => imageExists[s]).length > 0 ? (
             <View style={styles.detailStack}>
               {detailSrcs.map(
-                (s) => imageExists[s] && <Image key={s} source={{ uri: s }} style={styles.detailStackImg} resizeMode="contain" />
+                (s) =>
+                  imageExists[s] && (
+                    <Image
+                      key={s}
+                      source={{ uri: s }}
+                      style={[
+                        styles.detailStackImg,
+                        { height: Math.round(IMG_W / imageAspectRatio(s)) },
+                      ]}
+                      resizeMode="contain"
+                    />
+                  )
               )}
             </View>
           ) : (
@@ -353,13 +380,17 @@ export default function ProductDetailScreen() {
         </View>
 
         {/* Size chart */}
-        <View style={styles.section}>
+        <View style={[styles.section, styles.padSm]}>
           <View style={styles.sectionHeaderRow}>
             <Ruler size={18} color={colors.secondary} />
             <Text style={styles.sectionTitle}>Size Chart & Height Guide</Text>
           </View>
           {sizeChartSrc && imageExists[sizeChartSrc] ? (
-            <Image source={{ uri: sizeChartSrc }} style={styles.sizeChartImg} resizeMode="contain" />
+            <Image
+              source={{ uri: sizeChartSrc }}
+              style={[styles.sizeChartImg, { height: Math.round(IMG_W / imageAspectRatio(sizeChartSrc)) }]}
+              resizeMode="contain"
+            />
           ) : (
             <View style={[styles.sizeChartImg, styles.placeholderTile]} />
           )}
@@ -367,8 +398,19 @@ export default function ProductDetailScreen() {
 
         {/* Size & add-ons are chosen in the Order sheet after tapping ORDER NOW / Add to Cart */}
 
+        {/* 2D Designer & Bulk Order CTA — prominent, right below Size Chart */}
+        {isM061 && (
+          <View style={[styles.section, styles.padMd]}>
+            <TouchableOpacity style={styles.bulkDesignerBtn} onPress={() => setDesignerOpen(true)} activeOpacity={0.85}>
+              <Shirt size={22} color={colors.white} />
+              <Text style={styles.bulkDesignerBtnText}>2D Designer & Bulk Order</Text>
+              <Text style={styles.bulkDesignerBtnSub}>Mix colors · sizes · print & save — 31 pc MOQ</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         {/* 2D Designer CTA */}
-        <View style={styles.section}>
+        <View style={[styles.section, styles.padMd]}>
           <View style={styles.sectionHeaderRow}>
             <Info size={18} color={colors.grace} />
             <Text style={styles.sectionTitle}>2D Apparel Designer</Text>
@@ -376,42 +418,44 @@ export default function ProductDetailScreen() {
           <Text style={styles.hint}>
             Upload artwork, add text, and preview it on the garment — all in your browser.
           </Text>
-          <TouchableOpacity
-            style={styles.designerBtn}
-            onPress={() =>
-              router.push({
-                pathname: '/designer',
-                params: { productId: activeProduct.id, colorEn: color?.name_en ?? '', hex: color?.hex ?? '#FFFFFF' },
-              })
-            }
-          >
-            <Text style={styles.designerBtnText}>Open 2D Designer</Text>
-          </TouchableOpacity>
+          {!isM061 && (
+            <TouchableOpacity
+              style={styles.designerBtn}
+              onPress={() =>
+                router.push({
+                  pathname: '/designer',
+                  params: { productId: activeProduct.id, colorEn: color?.name_en ?? '', hex: color?.hex ?? '#FFFFFF' },
+                })
+              }
+            >
+              <Text style={styles.designerBtnText}>Open 2D Designer</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* Custom print methods */}
-        <View style={styles.section}>
+        <View style={[styles.section, styles.padSm]}>
           <Text style={styles.sectionTitle}>Custom Print Methods</Text>
           <Image
             source={{ uri: '/images/Custom_Print_Methods.jpg' }}
-            style={styles.flowchartImg}
+            style={[styles.flowchartImg, { height: Math.round(IMG_W / imageAspectRatio('/images/Custom_Print_Methods.jpg')) }]}
             resizeMode="contain"
           />
         </View>
 
         {/* Flowchart */}
-        <View style={styles.section}>
+        <View style={[styles.section, styles.padSm]}>
           <Text style={styles.sectionTitle}>How Ordering Works</Text>
           <Image
             source={{ uri: '/images/flowchart_desktop.jpg' }}
-            style={styles.flowchartImg}
+            style={[styles.flowchartImg, { height: Math.round(IMG_W / imageAspectRatio('/images/flowchart_desktop.jpg')) }]}
             resizeMode="contain"
           />
         </View>
 
         {/* Related */}
         {related.length > 0 && (
-          <View style={styles.section}>
+          <View style={[styles.section, styles.padSm]}>
             <Text style={styles.sectionTitle}>You May Also Like</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.relatedRow}>
               {related.map((rp) => (
@@ -440,14 +484,14 @@ export default function ProductDetailScreen() {
         )}
 
         {/* Freight note */}
-        <View style={styles.section}>
+        <View style={[styles.section, styles.padMd]}>
           <View style={styles.sectionHeaderRow}>
             <Truck size={18} color={colors.secondary} />
             <Text style={styles.sectionTitle}>Freight (indicative)</Text>
           </View>
           {freight ? (
             <>
-              <Text style={styles.freightLabel}>{freight.route.label}</Text>
+              <Text style={styles.freightLabel}>{freightTitle(freight.route, cc.name)}</Text>
               {freight.tier === 'bulk-ddp' && (
                 <Text style={styles.freightValue}>
                   {formatLocal(freight.costRmb, fx, cc.currency, cc.symbol)} · {freight.totalKg.toFixed(2)} kg (buffered)
@@ -456,7 +500,7 @@ export default function ProductDetailScreen() {
               {freight.tier === 'small-parcel' && (
                 <Text style={styles.freightValue}>
                   Under {freight.route.min_kg} kg — small-parcel rate applies. Add ~{freight.shortfallPcs} more pcs to
-                  unlock bulk Air DDP.
+                  unlock bulk Door-to-Door Air Shipping (all taxes & duties included).
                 </Text>
               )}
               {freight.tier === 'optional' && (
@@ -480,6 +524,14 @@ export default function ProductDetailScreen() {
           <Text style={styles.footerContact}>louischan@softgear.pro</Text>
         </View>
       </ScrollView>
+
+      {/* Bulk 2D Designer flow (M061 multi-color mix) */}
+      <BulkDesignFlow
+        visible={designerOpen}
+        onClose={() => setDesignerOpen(false)}
+        adultProductId={designerAdultId}
+        kidsProductId={designerKidsId}
+      />
 
       {/* Order customization sheet (1688-style) */}
       <Modal visible={sheetOpen} transparent animationType="slide" onRequestClose={() => setSheetOpen(false)}>
@@ -689,7 +741,9 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.round,
   },
   specText: { fontSize: 11, fontWeight: '600', color: colors.gray700 },
-  section: { backgroundColor: colors.white, padding: spacing.md, marginBottom: spacing.sm },
+  section: { backgroundColor: colors.white, paddingVertical: spacing.md, marginBottom: spacing.sm },
+  padSm: { paddingHorizontal: spacing.sm },
+  padMd: { paddingHorizontal: spacing.md },
   sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm },
   sectionTitle: { fontSize: 15, fontWeight: '700', color: colors.gray900 },
   tierRow: {
@@ -814,11 +868,26 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   designerBtnText: { color: colors.white, fontWeight: '700', fontSize: 15 },
+  bulkDesignerBtn: {
+    backgroundColor: colors.primary,
+    paddingVertical: spacing.md + 4,
+    paddingHorizontal: spacing.md,
+    borderRadius: borderRadius.lg,
+    alignItems: 'center',
+    gap: 4,
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+  },
+  bulkDesignerBtnText: { color: colors.white, fontWeight: '800', fontSize: 17, letterSpacing: 0.3 },
+  bulkDesignerBtnSub: { color: 'rgba(255,255,255,0.85)', fontSize: 11, fontWeight: '600' },
   detailStack: { gap: spacing.xs, marginTop: spacing.xs },
-  detailStackImg: { width: '100%', height: 380, borderRadius: borderRadius.md },
+  detailStackImg: { width: '100%', borderRadius: 0 },
   placeholderTile: { backgroundColor: colors.gray100 },
-  sizeChartImg: { width: '100%', height: 420, borderRadius: borderRadius.md },
-  flowchartImg: { width: '100%', height: 220, borderRadius: borderRadius.md },
+  sizeChartImg: { width: '100%', borderRadius: 0 },
+  flowchartImg: { width: '100%', borderRadius: 0 },
   relatedRow: { gap: spacing.md },
   relatedCard: { width: 120, gap: spacing.xs },
   relatedImg: { width: 120, height: 150, borderRadius: borderRadius.md, backgroundColor: colors.gray50 },
